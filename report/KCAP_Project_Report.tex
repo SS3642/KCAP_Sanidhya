@@ -1,0 +1,295 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\graphicspath{{figures/}}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{KCAP Project Report}
+\rhead{Sanidhya Saraf}
+\cfoot{\thepage}
+\newcommand{\Rs}{R_\ast}
+
+\title{\textbf{Catching Shadows and Flashes:\\ Exoplanet Transits, Variable Stars and Transient Detection}\\[4pt]\large KCAP Project Report}
+\author{Sanidhya Saraf}
+\date{January 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\begin{abstract}
+\noindent This report summarises a four week project in time domain astronomy. Week~1 reviewed the physics of
+exoplanet detection. Week~2 analysed a NASA TESS target pixel file of the hot Jupiter host WASP-100: pixel level
+decorrelation removed spacecraft systematics, and a Box Least Squares (BLS) search recovered the orbital period
+$P = 2.8493$~d, in agreement with the published $2.849375$~d. Week~3 applied BLS to a simulated light curve
+($P = 3.2687$~d, depth $0.91\%$, $R_p/\Rs = 0.095$) and the Lomb-Scargle periodogram to a Cepheid ($P = 10.15$~d)
+and a rotating asteroid ($P_{rot} = 0.2478$~d $= 5.95$~h after accounting for its double peaked light curve).
+Week~4 built a difference imaging pipeline (SWarp, SExtractor, PSFEx, PSF cross convolution, sub pixel
+registration and photometric scaling) that reveals a supernova next to its host galaxy.
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{Introduction}
+Most of what we know about exoplanets and explosive transients comes from watching how brightness changes
+with time. The project followed that idea through four steps:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}clX@{}}
+\toprule
+Week & Topic & Deliverable \\
+\midrule
+1 & Exoplanet detection theory & Summary report of the ASTR~635 course notes \\
+2 & TESS transit photometry & WASP-100\,b light curve, BLS period, transit modelling with \texttt{batman} \\
+3 & Period finding & BLS on a simulated transit; Lomb-Scargle on a Cepheid and an asteroid \\
+4 & Difference imaging & Supernova detection by image subtraction \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+All code is in Jupyter notebooks, one folder per week, at
+\url{https://github.com/SS3642/KCAP_Sanidhya}.
+
+%======================================================================
+\section{Week 1: Theoretical Background}
+The first week was spent on the ASTR~635 \emph{Exoplanetary Astrophysics} notes (University of Maryland);
+a separate five page summary is included in the repository. The relations used later in the project are:
+
+\begin{itemize}
+\item \textbf{Transit depth.} A dark disk of radius $R_p$ crossing a star of radius $\Rs$ blocks a fraction
+\begin{equation}
+  \delta = \frac{\Delta F}{F} \approx \left(\frac{R_p}{\Rs}\right)^2 .
+\end{equation}
+\item \textbf{Transit probability} for a circular orbit, $p \approx \Rs / a$, which favours close in planets.
+\item \textbf{Stellar density from photometry.} Kepler's third law with $M_p \ll M_\ast$ gives
+\begin{equation}
+  \rho_\ast = \frac{3\pi}{G P^2}\left(\frac{a}{\Rs}\right)^3 .
+\end{equation}
+\item \textbf{Limb darkening} makes the stellar disk dimmer towards the edge, so transits are U shaped rather than flat bottomed.
+\end{itemize}
+The other detection methods (radial velocity, astrometry, timing, microlensing and direct imaging) and their
+biases are covered in the Week~1 report.
+
+%======================================================================
+\section{Week 2: The Transit of WASP-100\,b in TESS Data}
+
+\subsection{Data}
+WASP-100 (TIC~38846515, TESS magnitude 10.32, RA $68.960^\circ$, Dec $-64.027^\circ$) lies in the TESS
+southern continuous viewing zone. We used the Sector~1 target pixel file (TPF) at 2~minute cadence, which
+spans about 27 days with a gap near BTJD~1339 for data downlink.
+
+\subsection{Systematics correction}
+Summing the pixels in the pipeline aperture gives a raw light curve. Small pointing jitter moves the star
+across pixels of different sensitivity and adds trends. Pixel Level Decorrelation (PLD) models the flux as a
+linear combination of the normalised pixel time series and removes that component. Figure~\ref{fig:w2pld}
+shows that the transits survive the correction while the slow trends are removed.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{w2_raw_vs_pld.png}
+\caption{WASP-100 light curve before (black, offset) and after (green) PLD correction. The individual transits are clearly visible.}
+\label{fig:w2pld}
+\end{figure}
+
+\subsection{Box Least Squares period search}
+BLS fits a periodic box shaped dip, with period $P$, duration $D$ and epoch $t_0$, and records the improvement
+over a flat model. We searched 50\,000 log spaced periods between 1 and 15 days. The strongest peak is at
+$P = 2.8493$~d (Figure~\ref{fig:w2bls}). Folding on this period stacks all ten transits into a single clean
+event of depth roughly $0.5$ to $0.6\%$ and duration close to 4~hours.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{w2_bls.png}
+\caption{Top: BLS periodogram; the highlighted peak is the orbital period. Bottom: light curve folded on
+$P = 2.8493$~d with a binned average (orange).}
+\label{fig:w2bls}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Quantity & This project & Hellier et al.\ (2014) \\
+\midrule
+Orbital period $P$ [d] & 2.8493 & $2.849375 \pm 0.000008$ \\
+Transit depth & $\approx 0.5$ to $0.6\%$ & $0.76 \pm 0.05\%$ \\
+Duration $T_{14}$ [d] & $\approx 0.16$ & $0.160 \pm 0.005$ \\
+\bottomrule
+\end{tabular}
+\caption{WASP-100\,b compared with the discovery paper. The period agrees to better than one part in $10^{4}$.}
+\label{tab:w2}
+\end{table}
+
+The shallower depth than the discovery value is expected for a single sector analysis: light from
+nearby stars inside the large TESS pixels dilutes the transit, and PLD can absorb a small part of the signal.
+
+\subsection{Transit models with batman}
+\texttt{batman} computes the analytic light curve of a planet crossing a limb darkened star (Mandel \& Agol
+formalism). Varying one parameter at a time (Figure~\ref{fig:w2grid}) shows how the observable shape
+encodes the system geometry:
+\begin{itemize}
+\item the radius ratio $k = R_p/\Rs$ sets the depth ($\delta \approx k^2$);
+\item the inclination sets the impact parameter $b = (a/\Rs)\cos i$; larger $b$ means a shorter, shallower and more V shaped transit;
+\item at fixed period a larger $a/\Rs$ gives a shorter transit, and for $a/\Rs = 8$ at $i = 81^\circ$ we get
+      $b \approx 1.25 > 1 + k$, so the planet misses the star altogether;
+\item limb darkening turns the flat bottom into a U shape and deepens the centre.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{w2_batman_grid.png}
+\caption{\texttt{batman} models changing one parameter at a time, starting from $k = 0.2$, $a/\Rs = 3.2$, $i = 81^\circ$.}
+\label{fig:w2grid}
+\end{figure}
+
+The notebook then fits a full \texttt{batman} model to the folded TESS data, with free
+$\Delta t_0$, $k$, $a/\Rs$ and $i$, and derives $b$, $T_{14}$, $\rho_\ast$ and $R_p$ (assuming
+$\Rs = 2.0\,R_\odot$). As a validation, on an injected WASP-100 like signal the fit recovered all inputs within $1\sigma$
+($k = 0.0874 \pm 0.0004$ for an input of $0.0872$; $i = 82.6 \pm 0.5^\circ$ for $82.6^\circ$).
+
+%======================================================================
+\section{Week 3: Period Finding}
+
+\subsection{BLS on a simulated transit}
+The assignment light curve has 1000 points with columns \texttt{time\_days} and \texttt{flux}. After
+normalising by the median, BLS over 0.5 to 20~d periods (durations 0.01 to 0.2~d) gives the results in
+Table~\ref{tab:w3a}.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{w3_raw.png}\end{subfigure}
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{w3_periodogram.png}\end{subfigure}
+\caption{Simulated transit light curve (left) and its BLS periodogram (right), peak at $P = 3.27$~d.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lc}
+\toprule
+Quantity & Value \\
+\midrule
+Period $P$ & 3.26867 d \\
+Epoch $T_0$ & 0.50570 d \\
+Fractional dimming $\delta$ & 0.009067 ($0.907\%$) \\
+Radius ratio $R_p/\Rs = \sqrt{\delta}$ & 0.0952 \\
+$R_p$ for a Sun like host & $\approx 10.4\,R_\oplus \approx 0.93\,R_J$ \\
+\bottomrule
+\end{tabular}
+\caption{Results for the simulated system. A $0.93\,R_J$ planet on a 3.3~day orbit is a typical hot Jupiter.}
+\label{tab:w3a}
+\end{table}
+
+The BLS box depth slightly underestimates the central depth of a real transit, whose ingress and egress
+are sloped, so $R_p/\Rs$ from it is a mild underestimate.
+
+\subsection{Lomb-Scargle on a Cepheid and an asteroid}
+Both light curves come from the GROWTH Astronomy School 2019 \emph{Light Curve Analysis} module: V band
+photometry of a classical Cepheid from the AAVSO, and observations of the main belt asteroid 1856 Ruzena
+taken by University of Maryland students in April 2018.
+The Lomb-Scargle periodogram fits a sinusoid at each trial frequency to unevenly sampled data, which suits
+ground based observations with daily and weather gaps.
+
+
+
+\begin{itemize}
+\item \textbf{Cepheid.} The peak at $P = 10.148$~d folds the data into the classic asymmetric pulsation
+      curve with an amplitude of about 0.55~mag. A Cepheid has one maximum per cycle, so the periodogram
+      peak is the pulsation period. Through the period luminosity (Leavitt) law this period fixes the
+      luminosity and hence the distance.
+\item \textbf{Asteroid 1856 Ruzena.} The peak is at 0.1239~d (2.97~h). An elongated asteroid presents its largest cross section
+      twice per rotation, so its light curve has \emph{two} maxima per turn and a single sinusoid fits best at
+      half the rotation period. The rotation period is therefore
+      \begin{equation}
+        P_{rot} = 2 \times 0.1239~\text{d} = 0.2478~\text{d} = 5.95~\text{h},
+      \end{equation}
+      in agreement with the published rotation period of 5.9601~h (Minor Planet Bulletin, 2018) and well above the
+      $\approx 2.2$~h spin barrier for rubble pile asteroids. Folding at $P_{rot}$ shows the two maxima per rotation.
+\end{itemize}
+
+%======================================================================
+\section{Week 4: Supernova Discovery by Image Subtraction}
+
+\subsection{Why subtract images?}
+A supernova sitting on top of its host galaxy is hard to see directly (Figure~\ref{fig:w4raw}). Subtracting a
+deep reference image taken before the explosion should leave only what changed. In practice the two images
+differ in pointing, sky level, seeing (PSF) and flux scale, so a naive subtraction is dominated by residuals
+(Figure~\ref{fig:w4naive}).
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{w4_ref.png}\end{subfigure}
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{w4_sci.png}\end{subfigure}
+\caption{Reference image (left) and science image (right) of the same field.}
+\label{fig:w4raw}
+\end{figure}
+
+\subsection{Pipeline}
+\begin{enumerate}
+\item \textbf{Registration.} SWarp resamples both images onto one $1800 \times 900$ pixel grid using their WCS.
+\item \textbf{Background.} Sources are masked (2$\sigma$ detections, dilated by 11 px) and the sky is measured
+      in $200 \times 150$ px boxes with 3$\sigma$ clipping and a $3\times3$ median filter.
+\item \textbf{PSF models.} SExtractor extracts star stamps and PSFEx builds a PSF model for each image.
+\item \textbf{Cross convolution.} The reference is convolved with the science PSF and vice versa, so both end
+      up with the same effective PSF, $PSF_{sci} \otimes PSF_{ref}$.
+\item \textbf{Sub pixel alignment.} \texttt{chi2\_shift} measured a residual offset of
+      $\Delta x = 0.56$~px, $\Delta y = 0.08$~px, which was removed with cubic interpolation.
+\item \textbf{Photometric scaling.} Matched stars give $F_{sci}/F_{ref} \approx 3.38$; the difference image is
+      $D = S_{conv} - 3.38\,R_{conv}$.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.55\textwidth}\includegraphics[width=\textwidth]{w4_naive.png}\caption{Naive subtraction (aligned only).}\label{fig:w4naive}\end{subfigure}
+\hfill
+\begin{subfigure}{0.42\textwidth}\includegraphics[width=\textwidth]{w4_final.png}\caption{Final difference image, zoomed.}\end{subfigure}
+\caption{Image subtraction before and after background removal, PSF matching, sub pixel registration and scaling.
+The supernova is the bright point source at the cross hair.}
+\label{fig:w4final}
+\end{figure}
+
+\subsection{Result}
+After full processing the field becomes flat noise except for a bright point source at the cross hair: the
+supernova. The galaxy core leaves a black and white dipole, a typical artefact from small PSF or alignment
+mismatches in very bright regions. In survey pipelines such artefacts are removed by machine learning
+\emph{real/bogus} classifiers, and forced PSF photometry on the difference image gives the transient flux
+free of host light.
+
+%======================================================================
+\section{Conclusions}
+\begin{itemize}
+\item Real TESS photometry, after PLD correction, recovers the period of WASP-100\,b to better than one part in $10^{4}$ of the published value from a single 27 day sector.
+\item BLS is the right tool for short, box shaped transits; Lomb-Scargle is the right tool for smooth, sinusoid like variability. Interpreting the periodogram still needs physics, as the factor of two for the asteroid shows.
+\item Image subtraction needs every step (registration, background, PSF matching, sub pixel alignment and flux scaling) to reveal a faint transient on a bright galaxy.
+\end{itemize}
+
+\paragraph{Possible extensions.} \sloppy MCMC fitting of the WASP-100\,b transit with fitted limb darkening
+(\texttt{emcee}); using all 20 TESS sectors to search for transit timing variations; a Leavitt law distance
+to the Cepheid; forced photometry of the supernova on several epochs to build its light curve.
+
+%======================================================================
+\section*{References}
+\begin{enumerate}[label={[\arabic*]},leftmargin=*]
+\item C.~Hellier et al., \emph{Transiting hot Jupiters from WASP-South, Euler and TRAPPIST: WASP-95b to WASP-101b}, MNRAS \textbf{440}, 1982 (2014).
+\item L.~Kreidberg, \emph{batman: BAsic Transit Model cAlculatioN in Python}, PASP \textbf{127}, 1161 (2015).
+\item Lightkurve Collaboration, \emph{Lightkurve: Kepler and TESS time series analysis in Python}, ASCL 1812.013 (2018).
+\item G.~Kov\'acs, S.~Zucker, T.~Mazeh, \emph{A box-fitting algorithm in the search for periodic transits}, A\&A \textbf{391}, 369 (2002).
+\item J.~T.~VanderPlas, \emph{Understanding the Lomb-Scargle Periodogram}, ApJS \textbf{236}, 16 (2018).
+\item C.~Alard, R.~H.~Lupton, \emph{A method for optimal image subtraction}, ApJ \textbf{503}, 325 (1998).
+\item C.~Fremling, I.~Andreoni, C.~Hummels, \emph{Image Subtraction module}, GROWTH Astronomy School 2019.
+\item M.~Hayes-Gehrke, C.~Hummels, \emph{Light Curve Analysis module}, GROWTH Astronomy School 2019.
+\item T.~Komacek, \emph{ASTR 635: Exoplanetary Astrophysics} course notes, University of Maryland.
+\end{enumerate}
+
+\end{document}

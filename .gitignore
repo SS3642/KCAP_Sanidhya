@@ -1,0 +1,25 @@
+# Python and Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Large or generated astronomy files (download them, see each data/README.md)
+*.fits
+*.fits.gz
+*.cat
+week4_image_subtraction/processed/
+
+# LaTeX build files
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+
+# OS clutter
+.DS_Store
+Thumbs.db

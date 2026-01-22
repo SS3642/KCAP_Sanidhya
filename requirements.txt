@@ -1,0 +1,10 @@
+numpy>=1.26
+scipy>=1.11
+pandas>=2.0
+matplotlib>=3.8
+astropy>=6.0
+lightkurve>=2.4
+batman-package>=2.4.9
+photutils>=1.13
+image_registration>=0.2.9
+jupyterlab
